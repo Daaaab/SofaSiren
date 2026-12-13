@@ -64,6 +64,13 @@ This is a Kotlin Multiplatform (KMP) project sharing business logic and presenta
     - iOS simulator tests (macOS/Xcode only): `./gradlew :shared:iosSimulatorArm64Test`
     - Worker typecheck / local dev: `cd worker && npm run typecheck` / `npm run dev`
 
+## Current Scope (Android Only)
+
+- **Focus: Android only for now.** Build and change only `androidApp/`, the Android side of `shared/`, and `worker/`.
+- **iOS is deferred.** Do not create, modify, or build `iosApp/` or `iosMain` code, and do not add iOS targets or iOS-only `expect`/`actual` implementations, unless the user explicitly asks for iOS work.
+- Shared code in `commonMain` should stay platform-neutral so iOS can be picked up later without rework, but do not add iOS wiring now.
+- The iOS references below describe the eventual target architecture, not current work.
+
 ## Guardrails (Never Do)
 
 - **No SMS permissions**: Never add `RECEIVE_SMS`, `READ_SMS`, or `SEND_SMS` to `AndroidManifest.xml`.
