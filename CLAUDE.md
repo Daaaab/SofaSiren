@@ -55,6 +55,65 @@ This is a Kotlin Multiplatform (KMP) project sharing business logic and presenta
 - **Toolchain**: Kotlin `2.5.0`, AGP `9.3.1` (`com.android.kotlin.multiplatform.library` in `:shared`), Android `minSdk 28`, `compileSdk 37` (`minorApiLevel 1`), `targetSdk 37`, JVM target `11`.
 - **Template migration note**: `:shared` currently still contains the starter Compose Multiplatform `App.kt` template. For all new features, keep UI native in `androidApp` / `iosApp` and only place domain, data, and `ViewModel`s in `:shared`.
 
+## Shared Tech Stack (`:shared`)
+
+Libraries marked *planned* are not yet in `gradle/libs.versions.toml`. Add each one there with a pinned version when first used.
+
+- **Networking**: Ktor Client (*planned*).
+    - Put the shared client, routes, and request/response DTOs in `commonMain` (`data` layer).
+    - Declare the engine per platform: the OkHttp engine goes in `androidMain` (`ktor-client-okhttp`).
+    - The app does not talk to Firebase or Cloudflare secrets directly. All signal traffic goes through the Worker API.
+    - Test repositories with Ktor `MockEngine` in `commonTest`.
+- **Dependency injection**: Koin (*planned*).
+    - Koin modules for shared logic go in `commonMain`. The `ViewModel` bindings use `koin-compose-viewmodel` so they work in KMP.
+    - Platform implementations (FCM, torch, location, DataStore file path, Ktor engine) are bound in Android modules (`androidMain` / `androidApp`), not in `commonMain`.
+    - Start Koin from `androidApp` (`Application` class or `MainActivity`).
+- **Key-value storage**: DataStore Preferences (`androidx.datastore:datastore-preferences-core`, *planned*).
+    - Use it for settings and the paired-device cache. Share the data layer code in `commonMain`, and pass in the file path from `androidMain`.
+    - Store the device auth secret encrypted with an Android Keystore AES-GCM key, not as a plain preference.
+    - Never store Firebase or Cloudflare secrets here.
+
+## Android Tech Stack
+
+Libraries marked *planned* are not yet in `gradle/libs.versions.toml`. Add each one there (pinned versions only, no inline versions in build files) when first used.
+
+- **Firebase Cloud Messaging**: Firebase BoM + `firebase-messaging` (*planned*), with the `google-services` plugin. `google-services.json` stays out of git. No service account key goes in the app.
+- **Navigation**: Navigation Compose with type-safe routes via `kotlinx.serialization` (*planned*). Navigation stays in `androidApp` only.
+- **Foreground alert service (`AlertForegroundService`)**:
+    - `NotificationCompat` on a high-importance channel. Use an alarm-category channel so the alert can bypass Do Not Disturb.
+    - Declare a `foregroundServiceType` in the manifest (required on Android 14+).
+    - High-priority FCM messages are the only reliable way to start the service from the background, so the Worker must send `android: { priority: "HIGH" }`.
+    - Show a full-screen-intent notification. On Android 14+, `USE_FULL_SCREEN_INTENT` is not auto-granted to non-alarm/calling apps. Fall back to a normal notification and prompt the user to grant it.
+- **Permissions**: `POST_NOTIFICATIONS` (API 33+). Request `ACCESS_FINE_LOCATION` only when the user enables location for SOS, never at launch.
+- **Location (SOS, optional)**: `play-services-location` (`FusedLocationProviderClient`) (*planned*).
+- **SOS quick access**:
+    - Home Screen widget: Jetpack Glance (`glance-appwidget`) (*planned*).
+    - Quick Settings: `TileService`.
+    - Glance cannot run a live countdown. The widget opens a confirm screen or Activity that holds the countdown and the Cancel button.
+- **Lint / formatting**: ktlint or detekt, run through Spotless (*planned*).
+
+## Worker Tech Stack
+
+Current: Wrangler 4, TypeScript 5.7, `@cloudflare/workers-types`, D1 binding `DB`, migrations in `worker/migrations/`. Routing is currently a hand-written `if` chain in `src/index.ts`. The items below are *planned*.
+
+- **Router**: Hono, to replace the hand-written routing in `src/index.ts`.
+- **Validation**: Zod on every request body and query parameter.
+- **Auth**:
+    - Store `devices.auth_secret_hash` as a SHA-256 hash. Never store the raw device secret.
+    - Verify the bearer token on every request.
+    - Check the trusted link in D1 before sending any signal.
+- **Pairing**:
+    - Enforce `pairing_codes.expires_at`.
+    - Make each code single-use.
+    - Rate-limit the pair endpoint with the Workers Rate Limiting binding.
+- **FCM send**:
+    - Use the HTTP v1 endpoint `https://fcm.googleapis.com/v1/projects/{project_id}/messages:send`.
+    - Sign the service account RS256 JWT with WebCrypto and cache the OAuth token (see Signal, Backend & Tech Stack above).
+    - Send data-only payloads with `android.priority: "HIGH"` and a short TTL, so a stale alert doesn't fire hours later.
+- **Secrets**: Set `FIREBASE_PRIVATE_KEY` (and the other Firebase values) with `wrangler secret put`. Local values go in `worker/.dev.vars`, which is gitignored.
+- **Testing**: Vitest with `@cloudflare/vitest-pool-workers`, running inside workerd against local D1 (*planned*). Add an `npm test` script when adding it.
+- **Lint**: ESLint or Biome (*optional*).
+
 ## Build & Test Policy (Do Not Run Builds/Tests Automatically)
 
 - **Never run Gradle builds, Worker builds, or unit tests yourself** — do not spend tokens executing or polling builds/tests.

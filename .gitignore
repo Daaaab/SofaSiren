@@ -42,4 +42,5 @@ worker-configuration.d.ts
 *service-account*.json
 *.jks
 *.keystore
+google-services.json
 
