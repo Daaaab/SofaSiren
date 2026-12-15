@@ -44,3 +44,7 @@ worker-configuration.d.ts
 *.keystore
 google-services.json
 
+/tasks/
+
+# Local Cloudflare config with your resource IDs (copy from wrangler.example.toml)
+/worker/wrangler.toml

@@ -1,0 +1,26 @@
+# Template for wrangler.toml. Copy this file to wrangler.toml and replace the
+# REPLACE_WITH_* placeholders with your own Cloudflare resource IDs.
+# wrangler.toml is gitignored, so your IDs stay on your machine.
+
+name = "sofa-siren-worker"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sofa-siren-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+# Rate limit for POST /pairing/claim (per claiming device, 10 attempts per minute).
+[[ratelimits]]
+name = "PAIR_RATE_LIMITER"
+namespace_id = "REPLACE_WITH_UNIQUE_NUMBER"
+simple = { limit = 10, period = 60 }
+
+# Rate limit for POST /devices/register (per client IP, 5 registrations per minute).
+# Namespace IDs must be unique within your Cloudflare account.
+[[ratelimits]]
+name = "REGISTER_RATE_LIMITER"
+namespace_id = "REPLACE_WITH_UNIQUE_NUMBER"
+simple = { limit = 5, period = 60 }

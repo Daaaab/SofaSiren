@@ -12,6 +12,49 @@ This is a Kotlin Multiplatform project targeting Android, iOS.
     Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./shared/src/jvmMain/kotlin)
     folder is the appropriate location.
 
+## Getting started (first run)
+
+### Prerequisites
+
+- Android Studio, with the JDK it bundles.
+- Node.js LTS with npm, for the backend in [/worker](./worker).
+- A free Cloudflare account, and `npx wrangler login` run once. Creating the D1 database needs it, even for local development.
+
+### 1. Run the backend locally
+
+```bash
+cd worker
+npm install
+cp wrangler.example.toml wrangler.toml
+```
+
+Edit `worker/wrangler.toml` and replace the `REPLACE_WITH_*` placeholders:
+
+- `database_id`: create the database with `npx wrangler d1 create sofa-siren-db` and copy the ID it prints.
+- Each `namespace_id`: any two different numbers. They only need to be unique within your Cloudflare account.
+
+Then apply the migrations and start the server:
+
+```bash
+npm run db:migrate:local
+npm run dev
+```
+
+The server runs on `http://localhost:8787`. Check it with:
+
+```bash
+curl -s localhost:8787/health
+```
+
+The full pairing walkthrough is in [worker/README.md](./worker/README.md). `.dev.vars` (Firebase values) is not needed until push notifications are added.
+
+### 2. Open the Android app
+
+1. Open the project root in Android Studio and wait for Gradle sync to finish.
+2. Run the `androidApp` configuration from the run widget, or run `./gradlew :androidApp:assembleDebug`.
+
+`google-services.json` is not needed yet. It's required once Firebase messaging is added.
+
 ### Running the apps
 
 Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and options:

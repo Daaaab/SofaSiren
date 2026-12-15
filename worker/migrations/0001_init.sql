@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS devices (
     auth_secret_hash TEXT NOT NULL,
     display_name TEXT NOT NULL,
     platform TEXT NOT NULL CHECK (platform IN ('ANDROID', 'IOS')),
-    fcm_token TEXT NOT NULL,
+    fcm_token TEXT,                        -- NULL until the app registers its FCM token
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
 );
@@ -13,9 +13,14 @@ CREATE TABLE IF NOT EXISTS devices (
 CREATE TABLE IF NOT EXISTS pairing_codes (
     code TEXT PRIMARY KEY,
     creator_device_id TEXT NOT NULL,
-    expires_at INTEGER NOT NULL,
-    FOREIGN KEY (creator_device_id) REFERENCES devices(device_id) ON DELETE CASCADE
+    expires_at INTEGER NOT NULL,            -- epoch milliseconds
+    used_at INTEGER,                        -- epoch milliseconds; NULL = not yet redeemed
+    used_by_device_id TEXT,                 -- device that redeemed the code; NULL = not yet redeemed
+    FOREIGN KEY (creator_device_id) REFERENCES devices(device_id) ON DELETE CASCADE,
+    FOREIGN KEY (used_by_device_id) REFERENCES devices(device_id) ON DELETE SET NULL
 );
+
+CREATE INDEX IF NOT EXISTS idx_pairing_codes_expires ON pairing_codes(expires_at);
 
 CREATE TABLE IF NOT EXISTS trusted_links (
     id TEXT PRIMARY KEY,

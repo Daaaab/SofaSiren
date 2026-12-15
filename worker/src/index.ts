@@ -1,34 +1,22 @@
-export interface Env {
-  DB: D1Database;
-  FIREBASE_PROJECT_ID?: string;
-  FIREBASE_CLIENT_EMAIL?: string;
-  FIREBASE_PRIVATE_KEY?: string;
-}
+import { Hono } from "hono";
+import type { AppEnv } from "./env";
+import { devices } from "./routes/devices";
+import { pairing } from "./routes/pairing";
 
-function json(data: unknown, status = 200): Response {
-  return Response.json(data, { status });
-}
+const app = new Hono<AppEnv>();
 
-export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
+app.get("/health", (c) => c.json({ ok: true, service: "sofa-siren-worker" }));
 
-    if (request.method === "GET" && url.pathname === "/health") {
-      return json({ ok: true, service: "sofa-siren-worker" });
-    }
+app.route("/devices", devices);
+app.route("/pairing", pairing);
 
-    if (request.method === "POST" && url.pathname === "/devices/register") {
-      return json({ error: "Not implemented yet" }, 501);
-    }
+app.post("/signals/send", (c) => c.json({ error: "Not implemented yet" }, 501));
 
-    if (request.method === "POST" && url.pathname === "/pair") {
-      return json({ error: "Not implemented yet" }, 501);
-    }
+app.notFound((c) => c.json({ error: "Not found" }, 404));
 
-    if (request.method === "POST" && url.pathname === "/signals/send") {
-      return json({ error: "Not implemented yet" }, 501);
-    }
+app.onError((error, c) => {
+  console.error("Unhandled error", error);
+  return c.json({ error: "Internal server error" }, 500);
+});
 
-    return json({ error: "Not found" }, 404);
-  },
-};
+export default app;

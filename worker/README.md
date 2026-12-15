@@ -10,10 +10,12 @@ TypeScript backend relaying trusted **Find My Phone** and **Emergency SOS** sign
    npm install
    ```
 
-2. Create the D1 database and put its `database_id` into `wrangler.toml`:
+2. Create your local config from the template, then create the D1 database and put its `database_id` into it:
    ```bash
+   cp wrangler.example.toml wrangler.toml
    npx wrangler d1 create sofa-siren-db
    ```
+   `wrangler.toml` is gitignored, so your Cloudflare resource IDs stay local. Replace every `REPLACE_WITH_*` placeholder.
 
 3. Apply D1 migrations locally (and later remotely):
    ```bash
