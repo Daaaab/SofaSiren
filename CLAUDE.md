@@ -14,13 +14,13 @@ Dual-purpose alert app connecting trusted devices (Actor A ↔ Actor B):
 - **Android alert execution**: Use a Foreground Service (`AlertForegroundService`) triggered from `FirebaseMessagingService`, playing audio with `AudioAttributes.USAGE_ALARM`, blinking torch via `CameraManager.setTorchMode()`, and offering an immediate Stop notification/action.
 - **SOS quick access (Android)**: Home Screen widget (Jetpack Glance) and/or Quick Settings `TileService` with accidental-tap protection (e.g., short countdown/confirm).
 
-## Architecture (KMP + Native UI)
+## Architecture (KMP + Compose Multiplatform UI)
 
-This is a Kotlin Multiplatform (KMP) project sharing business logic and presentation state in `:shared`, while keeping **native UI layers** on each platform:
+This is a Kotlin Multiplatform (KMP) project sharing business logic, presentation state and UI in `:shared`. Screens are **Compose Multiplatform** composables in `shared/commonMain`. Each platform provides only a host (entry point, platform implementations, and navigation wiring):
 
 - `shared/` (`commonMain`, `androidMain`, `iosMain`, `commonTest`): Shared domain, data, and presentation (`ViewModel`, `UiState`, `UiEffect`).
-- `androidApp/`: Native Android UI using Jetpack Compose and Android navigation.
-- `iosApp/`: Native iOS UI using SwiftUI and native iOS navigation.
+- `androidApp/`: Android host: `Activity`, build variants, Android-only implementations, and Android navigation wiring. Screens come from `shared`.
+- `iosApp/`: iOS host (deferred, see Current Scope). It can later host the same shared Compose UI.
 - `worker/`: Cloudflare Workers (TypeScript) backend (`src/index.ts`, `wrangler.toml`, D1 SQLite migrations in `migrations/`). Not part of the Gradle build.
 
 ### Presentation Pattern: MVVM + Unidirectional Data Flow (UDF)
@@ -30,10 +30,10 @@ This is a Kotlin Multiplatform (KMP) project sharing business logic and presenta
     - Exposes a **single immutable `StateFlow<UiState>`** per screen (no fragmented multiple `StateFlow`s) and a **single `Flow<UiEffect>`** (backed by a `Channel`) for one-off events (navigation, toasts/snackbars, alerts).
     - Exposes clear user-intent methods (e.g., `onRefresh()`) or a `sealed interface Action` + `onAction(Action)` for complex state machines.
     - Never holds platform UI references or navigation controllers.
-- **Native UI (`androidApp` / `iosApp`)**:
-    - **Android (Compose)**: Split each screen into a stateful `*Route` (collects state via `collectAsStateWithLifecycle()`, handles `effects` in `LaunchedEffect`, calls `ViewModel`) and a stateless `*Screen(state, callbacks)` composable for previews and UI tests.
-    - **iOS (SwiftUI)**: Observe the same shared `ViewModel` / `UiState` and trigger navigation/alerts from `UiEffect`s.
-    - **Navigation**: Stays native on each platform; shared `ViewModel`s only emit navigation `UiEffect`s.
+- **Shared Compose UI (`shared/commonMain`)**:
+    - **Screens**: Split each screen into a stateful `*Route` (collects state via `collectAsStateWithLifecycle()`, handles `effects` in `LaunchedEffect`, calls `ViewModel`) and a stateless `*Screen(state, callbacks)` composable for previews and UI tests.
+    - **Hosts**: `androidApp` creates the `ViewModel`s and passes them to shared composables. `iosApp` (deferred) can do the same, or observe the shared `ViewModel` / `UiState` from SwiftUI.
+    - **Navigation**: The navigation graph lives in `shared` and is hosted by each platform. Shared `ViewModel`s only emit navigation `UiEffect`s.
 
 ### Layers & Platform Abstractions
 
@@ -53,7 +53,7 @@ This is a Kotlin Multiplatform (KMP) project sharing business logic and presenta
     - `:shared` `namespace`: `com.jk.sofasiren.shared`
     - Gradle `rootProject.name`: `SofaSiren`
 - **Toolchain**: Kotlin `2.5.0`, AGP `9.3.1` (`com.android.kotlin.multiplatform.library` in `:shared`), Android `minSdk 28`, `compileSdk 37` (`minorApiLevel 1`), `targetSdk 37`, JVM target `11`.
-- **Template migration note**: `:shared` currently still contains the starter Compose Multiplatform `App.kt` template. For all new features, keep UI native in `androidApp` / `iosApp` and only place domain, data, and `ViewModel`s in `:shared`.
+- **Template migration note**: `:shared` currently still contains the starter Compose Multiplatform `App.kt` template. For all new features, put screens in `:shared` as Compose Multiplatform UI, together with domain, data, and `ViewModel`s. Platform hosts only supply the entry point and platform implementations.
 
 ## Shared Tech Stack (`:shared`)
 
@@ -78,7 +78,7 @@ Libraries marked *planned* are not yet in `gradle/libs.versions.toml`. Add each 
 Libraries marked *planned* are not yet in `gradle/libs.versions.toml`. Add each one there (pinned versions only, no inline versions in build files) when first used.
 
 - **Firebase Cloud Messaging**: Firebase BoM + `firebase-messaging` (*planned*), with the `google-services` plugin. `google-services.json` stays out of git. No service account key goes in the app.
-- **Navigation**: Navigation Compose with type-safe routes via `kotlinx.serialization` (*planned*). Navigation stays in `androidApp` only.
+- **Navigation**: Navigation Compose with type-safe routes via `kotlinx.serialization` (*planned*). The navigation graph lives in `shared` (commonMain) and `androidApp` hosts it.
 - **Foreground alert service (`AlertForegroundService`)**:
     - `NotificationCompat` on a high-importance channel. Use an alarm-category channel so the alert can bypass Do Not Disturb.
     - Declare a `foregroundServiceType` in the manifest (required on Android 14+).

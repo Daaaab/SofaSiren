@@ -48,18 +48,42 @@ curl -s localhost:8787/health
 
 The full pairing walkthrough is in [worker/README.md](./worker/README.md). `.dev.vars` (Firebase values) is not needed until push notifications are added.
 
-### 2. Open the Android app
+### 2. Configure the Android app
 
-1. Open the project root in Android Studio and wait for Gradle sync to finish.
-2. Run the `androidApp` configuration from the run widget, or run `./gradlew :androidApp:assembleDebug`.
+The Android app has two product flavors, and each one sets the Worker URL:
+
+- `dev`: the local Worker at `http://10.0.2.2:8787`. `10.0.2.2` is the emulator's alias for your computer. It installs as `com.jk.sofasiren.dev`, so it can sit beside the production app.
+- `prod`: the deployed Worker.
+
+The URLs are in `androidApp/config/`. `dev.gradle.kts` is committed. `production.gradle.kts` is gitignored, and the build fails without it, so create it once:
+
+```bash
+cp androidApp/config/production.gradle.kts.example androidApp/config/production.gradle.kts
+```
+
+Then replace the placeholder URL inside it with your Worker's URL.
 
 `google-services.json` is not needed yet. It's required once Firebase messaging is added.
+
+### 3. Run the dev variant against your local Worker
+
+1. Keep the backend running: `cd worker` and `npm run dev`, as in step 1.
+2. In Android Studio, open the **Build Variants** panel and select `devDebug`. Then run `androidApp` on an emulator.
+   Or from the terminal: `./gradlew :androidApp:installDevDebug`.
+3. To use a physical phone, the phone and your computer must be on the same Wi-Fi network:
+   - Find your computer's LAN IP address.
+   - Restart the Worker with `npm run dev -- --ip 0.0.0.0`.
+   - In `androidApp/config/dev.gradle.kts`, set `workerBaseUrl` to `http://<LAN-IP>:8787`.
+   - Rebuild the app.
+
+The production build is `prodDebug` or `prodRelease`. It always uses the deployed Worker, so the local server isn't involved.
 
 ### Running the apps
 
 Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and options:
 
-- Android app: `./gradlew :androidApp:assembleDebug`
+- Android dev app: `./gradlew :androidApp:assembleDevDebug`
+- Android production app: `./gradlew :androidApp:assembleProdRelease`
 - iOS app: open the [/iosApp](./iosApp) directory in Xcode and run it from there.
 
 ### Running tests
