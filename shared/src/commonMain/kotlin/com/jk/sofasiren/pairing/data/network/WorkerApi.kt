@@ -1,0 +1,50 @@
+package com.jk.sofasiren.pairing.data.network
+
+import com.jk.sofasiren.pairing.data.network.model.device.RegisterRequest
+import com.jk.sofasiren.pairing.data.network.model.device.RegisterResponse
+import com.jk.sofasiren.pairing.data.network.model.pairing.ClaimRequest
+import com.jk.sofasiren.pairing.data.network.model.pairing.ClaimResponse
+import com.jk.sofasiren.pairing.data.network.model.pairing.CreateCodeResponse
+import io.ktor.client.HttpClient
+import io.ktor.client.call.body
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
+
+/** Talks to the Worker's /devices and /pairing endpoints. Platform-neutral: the caller supplies the HttpClient. */
+internal class WorkerApi(private val client: HttpClient, private val baseUrl: String) {
+
+    suspend fun registerDevice(name: String): RegisterResponse =
+        client.post("$baseUrl/devices/register") {
+            contentType(ContentType.Application.Json)
+            setBody(RegisterRequest(name = name, platform = "android"))
+        }.checked().body()
+
+    suspend fun createPairingCode(deviceId: String, authSecret: String): CreateCodeResponse =
+        client.post("$baseUrl/pairing/create") {
+            authorize(deviceId, authSecret)
+        }.checked().body()
+
+    suspend fun claimPairingCode(deviceId: String, authSecret: String, code: String): ClaimResponse =
+        client.post("$baseUrl/pairing/claim") {
+            authorize(deviceId, authSecret)
+            contentType(ContentType.Application.Json)
+            setBody(ClaimRequest(code = code))
+        }.checked().body()
+
+    private fun HttpRequestBuilder.authorize(deviceId: String, authSecret: String) {
+        header(HttpHeaders.Authorization, "Bearer $deviceId.$authSecret")
+    }
+
+    private suspend fun HttpResponse.checked(): HttpResponse {
+        if (!status.isSuccess()) throw WorkerException("HTTP ${status.value}: ${bodyAsText()}")
+        return this
+    }
+}

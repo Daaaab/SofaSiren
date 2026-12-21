@@ -4,10 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.jk.sofasiren.pairing.PairingApp
-import com.jk.sofasiren.pairing.PairingViewModel
-import com.jk.sofasiren.pairing.createAndroidWorkerApi
+import com.jk.sofasiren.pairing.ui.PairingApp
+import com.jk.sofasiren.pairing.ui.PairingViewModel
+import org.koin.compose.viewmodel.koinViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -15,11 +14,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            // The host supplies platform pieces (HTTP engine, Worker URL); the UI lives in shared.
-            val viewModel = viewModel {
-                PairingViewModel(createAndroidWorkerApi(BuildConfig.WORKER_BASE_URL))
-            }
-            PairingApp(viewModel = viewModel, workerUrl = BuildConfig.WORKER_BASE_URL)
+            // Dependencies come from Koin (see SofaSirenApp); the UI lives in shared.
+            PairingApp(
+                viewModel = koinViewModel<PairingViewModel>(),
+                workerUrl = BuildConfig.WORKER_BASE_URL,
+            )
         }
     }
 }

@@ -1,20 +1,21 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
 }
 
-// Each environment's Worker URL lives in config/<name>.gradle.kts.
-// production.gradle.kts is gitignored: copy production.gradle.kts.example and fill it in.
+// Each environment's Worker URL lives in config/<name>.properties.
+// production.properties is gitignored: copy production.properties.example and fill it in.
 fun workerBaseUrl(environment: String): String {
-    val script = file("config/$environment.gradle.kts")
-    check(script.exists()) {
-        "Missing ${script.relativeTo(rootDir)}. Copy the matching .example file and fill in the values."
+    val file = file("config/$environment.properties")
+    check(file.exists()) {
+        "Missing ${file.relativeTo(rootDir)}. Copy the matching .example file and fill in the values."
     }
-    project.apply(from = script)
-    val url = project.extra["workerBaseUrl"] as String
-    check(!url.contains("REPLACE")) { "Set a real workerBaseUrl in ${script.name}" }
+    val properties = Properties().apply { file.inputStream().use(::load) }
+    val url = checkNotNull(properties.getProperty("workerBaseUrl")) { "Missing workerBaseUrl in ${file.name}" }
+    check(!url.contains("REPLACE")) { "Set a real workerBaseUrl in ${file.name}" }
     return url
 }
 
@@ -31,6 +32,8 @@ dependencies {
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodelCompose)
+    implementation(libs.koin.android)
+    implementation(libs.koin.compose.viewmodel)
 
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)

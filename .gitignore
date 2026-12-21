@@ -49,5 +49,5 @@ google-services.json
 # Local Cloudflare config with your resource IDs (copy from wrangler.example.toml)
 /worker/wrangler.toml
 
-# Production Worker endpoint (copy from production.gradle.kts.example)
-/androidApp/config/production.gradle.kts
+# Production Worker endpoint (copy from production.properties.example)
+/androidApp/config/production.properties

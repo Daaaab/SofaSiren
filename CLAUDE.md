@@ -18,7 +18,7 @@ Dual-purpose alert app connecting trusted devices (Actor A ↔ Actor B):
 
 This is a Kotlin Multiplatform (KMP) project sharing business logic, presentation state and UI in `:shared`. Screens are **Compose Multiplatform** composables in `shared/commonMain`. Each platform provides only a host (entry point, platform implementations, and navigation wiring):
 
-- `shared/` (`commonMain`, `androidMain`, `iosMain`, `commonTest`): Shared domain, data, and presentation (`ViewModel`, `UiState`, `UiEffect`).
+- `shared/` (`commonMain`, `androidMain`, `commonTest`): Shared domain, data, and presentation (`ViewModel`, `UiState`, `UiEffect`).
 - `androidApp/`: Android host: `Activity`, build variants, Android-only implementations, and Android navigation wiring. Screens come from `shared`.
 - `iosApp/`: iOS host (deferred, see Current Scope). It can later host the same shared Compose UI.
 - `worker/`: Cloudflare Workers (TypeScript) backend (`src/index.ts`, `wrangler.toml`, D1 SQLite migrations in `migrations/`). Not part of the Gradle build.
@@ -37,6 +37,11 @@ This is a Kotlin Multiplatform (KMP) project sharing business logic, presentatio
 
 ### Layers & Platform Abstractions
 
+- **Package layout (feature-first)**: `com.jk.sofasiren.<feature>/{ui,domain,data}`, plus `core/` (shared infrastructure such as network and storage) and `di/` (Koin modules). Example: `pairing/ui`, `pairing/domain`, `pairing/data`.
+    - Dependency rules: `domain` imports nothing from `ui`, `data` or Ktor. `ui` depends on `domain` only. `data` depends on `domain`. Only `di` sees everything.
+    - Features do not import each other's `ui` or `data`. Share through `domain` interfaces or `core/`.
+    - Backend DTOs and `WorkerApi` live in the feature's `data/network` (for example `pairing/data/network`), with DTOs grouped per backend route in `data/network/model/<route>/`.
+    - DTOs stay `internal` in `data` and are mapped to `domain` entities. Add use cases only when they contain logic.
 - **Layers in `commonMain`** (organized by feature + `core/`):
     - `ui` / `presentation`: `ViewModel`, `UiState`, `UiEffect`
     - `domain`: pure Kotlin models, repository interfaces, optional `UseCase`s
@@ -64,11 +69,11 @@ Libraries marked *planned* are not yet in `gradle/libs.versions.toml`. Add each 
     - Declare the engine per platform: the OkHttp engine goes in `androidMain` (`ktor-client-okhttp`).
     - The app does not talk to Firebase or Cloudflare secrets directly. All signal traffic goes through the Worker API.
     - Test repositories with Ktor `MockEngine` in `commonTest`.
-- **Dependency injection**: Koin (*planned*).
+- **Dependency injection**: Koin 4.2.2 (in `libs.versions.toml`). Shared modules: `commonMain/di` (`sharedModules`). Android platform bindings: `androidMain/di/AndroidPlatformModule.kt`. Koin starts in `androidApp` `SofaSirenApp`.
     - Koin modules for shared logic go in `commonMain`. The `ViewModel` bindings use `koin-compose-viewmodel` so they work in KMP.
     - Platform implementations (FCM, torch, location, DataStore file path, Ktor engine) are bound in Android modules (`androidMain` / `androidApp`), not in `commonMain`.
     - Start Koin from `androidApp` (`Application` class or `MainActivity`).
-- **Key-value storage**: DataStore Preferences (`androidx.datastore:datastore-preferences-core`, *planned*).
+- **Key-value storage**: DataStore Preferences (`androidx.datastore:datastore-preferences-core`).
     - Use it for settings and the paired-device cache. Share the data layer code in `commonMain`, and pass in the file path from `androidMain`.
     - Store the device auth secret encrypted with an Android Keystore AES-GCM key, not as a plain preference.
     - Never store Firebase or Cloudflare secrets here.
@@ -120,14 +125,13 @@ Current: Wrangler 4, TypeScript 5.7, `@cloudflare/workers-types`, D1 binding `DB
 - After finishing code changes, state which verification command the user should run (so they can run it locally and paste any errors back):
     - Android build: `./gradlew :androidApp:assembleDebug`
     - Shared JVM unit tests: `./gradlew :shared:testAndroidHostTest`
-    - iOS simulator tests (macOS/Xcode only): `./gradlew :shared:iosSimulatorArm64Test`
     - Worker typecheck / local dev: `cd worker && npm run typecheck` / `npm run dev`
 
 ## Current Scope (Android Only)
 
 - **Focus: Android only for now.** Build and change only `androidApp/`, the Android side of `shared/`, and `worker/`.
 - **iOS is deferred.** Do not create, modify, or build `iosApp/` or `iosMain` code, and do not add iOS targets or iOS-only `expect`/`actual` implementations, unless the user explicitly asks for iOS work.
-- Shared code in `commonMain` should stay platform-neutral so iOS can be picked up later without rework, but do not add iOS wiring now.
+- The iOS targets and `iosMain` were removed from `:shared`. Re-add them when iOS work starts. Shared code in `commonMain` should stay platform-neutral so that is easy.
 - The iOS references below describe the eventual target architecture, not current work.
 
 ## Guardrails (Never Do)
