@@ -8,18 +8,17 @@ plugins {
 
 // Each environment's Worker URL lives in config/<name>.properties.
 // production.properties is gitignored: copy production.properties.example and fill it in.
-fun workerBaseUrl(environment: String): String {
+// Returns null when the file is missing or still holds the REPLACE placeholder,
+// so only prod tasks fail on a fresh clone (see the check below).
+fun workerBaseUrl(environment: String): String? {
     val file = file("config/$environment.properties")
-    check(file.exists()) {
-        "Missing ${file.relativeTo(rootDir)}. Copy the matching .example file and fill in the values."
-    }
+    if (!file.exists()) return null
     val properties = Properties().apply { file.inputStream().use(::load) }
     val url = checkNotNull(properties.getProperty("workerBaseUrl")) { "Missing workerBaseUrl in ${file.name}" }
-    check(!url.contains("REPLACE")) { "Set a real workerBaseUrl in ${file.name}" }
-    return url
+    return url.takeUnless { it.contains("REPLACE") }
 }
 
-val devWorkerUrl = workerBaseUrl("dev")
+val devWorkerUrl = checkNotNull(workerBaseUrl("dev")) { "Missing or unset workerBaseUrl in androidApp/config/dev.properties" }
 val prodWorkerUrl = workerBaseUrl("production")
 
 kotlin {
@@ -65,7 +64,8 @@ android {
         }
         create("prod") {
             dimension = "environment"
-            buildConfigField("String", "WORKER_BASE_URL", "\"$prodWorkerUrl\"")
+            // Placeholder when production.properties is missing; the check at the bottom stops prod builds in that case.
+            buildConfigField("String", "WORKER_BASE_URL", "\"${prodWorkerUrl ?: ""}\"")
         }
     }
 
@@ -90,5 +90,14 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+}
+
+// A fresh clone has no production.properties. Dev and shared tasks still work; prod builds stop here.
+tasks.matching { it.name.startsWith("generateProd") && it.name.endsWith("BuildConfig") }.configureEach {
+    doFirst {
+        check(prodWorkerUrl != null) {
+            "Missing or unset workerBaseUrl in androidApp/config/production.properties. Copy production.properties.example and fill in the values."
+        }
     }
 }

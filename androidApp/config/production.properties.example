@@ -1,0 +1,3 @@
+# Production environment. Copy this file to production.properties and set the real Worker URL.
+# production.properties is gitignored. Later it can be generated in GitHub Actions from a secret.
+workerBaseUrl=https://REPLACE_WITH_YOUR_WORKER.workers.dev
