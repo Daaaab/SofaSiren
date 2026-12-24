@@ -32,15 +32,33 @@ function isUniqueViolation(error: unknown): boolean {
   return error instanceof Error && /UNIQUE constraint failed/.test(error.message);
 }
 
+const ALREADY_PAIRED = "Already paired. Unpair first.";
+const INVALID_CODE = "Code is invalid, expired, or already used";
+
+/** A Device belongs to at most one Pairing. */
+async function isPaired(db: D1Database, deviceId: string): Promise<boolean> {
+  const row = await db
+    .prepare("SELECT 1 AS paired FROM pairing_members WHERE device_id = ?")
+    .bind(deviceId)
+    .first();
+  return row !== null;
+}
+
 export const pairing = new Hono<AppEnv>();
 
 pairing.use("*", requireDevice);
 
 pairing.post("/create", async (c) => {
   const deviceId = c.get("deviceId");
+  if (await isPaired(c.env.DB, deviceId)) return c.json({ error: ALREADY_PAIRED }, 409);
 
   const now = Date.now();
-  await c.env.DB.prepare("DELETE FROM pairing_codes WHERE expires_at < ?").bind(now).run();
+  // Clean up expired codes. A Creator has at most one valid code, so also drop this Device's unused ones.
+  await c.env.DB.prepare(
+    "DELETE FROM pairing_codes WHERE expires_at < ? OR (creator_device_id = ? AND used_at IS NULL)",
+  )
+    .bind(now, deviceId)
+    .run();
 
   for (let attempt = 0; attempt < MAX_CREATE_ATTEMPTS; attempt++) {
     const code = generatePairingCode();
@@ -73,37 +91,54 @@ pairing.post("/claim", async (c) => {
   const pending = await c.env.DB.prepare("SELECT creator_device_id FROM pairing_codes WHERE code = ?")
     .bind(code)
     .first<{ creator_device_id: string }>();
-  if (!pending) return c.json({ error: "Code is invalid, expired, or already used" }, 400);
+  if (!pending) return c.json({ error: INVALID_CODE }, 400);
+
+  // Both Devices must be unpaired. A Creator who has paired since making the code leaves it invalid.
+  if (await isPaired(c.env.DB, deviceId)) return c.json({ error: ALREADY_PAIRED }, 409);
+  if (await isPaired(c.env.DB, pending.creator_device_id)) return c.json({ error: INVALID_CODE }, 400);
 
   const now = Date.now();
+  const pairingId = crypto.randomUUID();
 
   // One D1 batch runs as a single transaction. The UPDATE is the guard: it only
   // succeeds for an unused, unexpired code claimed by a different device. The
-  // INSERTs match on `used_at = now`, so they only write links for this exact claim.
-  const [claim] = await c.env.DB.batch([
-    c.env.DB.prepare(
-      `UPDATE pairing_codes
-       SET used_at = ?, used_by_device_id = ?
-       WHERE code = ? AND used_at IS NULL AND expires_at > ? AND creator_device_id != ?`,
-    ).bind(now, deviceId, code, now, deviceId),
-    c.env.DB.prepare(
-      `INSERT INTO trusted_links (id, from_device_id, to_device_id, created_at)
-       SELECT ?, creator_device_id, used_by_device_id, ?
-       FROM pairing_codes
-       WHERE code = ? AND used_by_device_id = ? AND used_at = ?
-       ON CONFLICT (from_device_id, to_device_id) DO NOTHING`,
-    ).bind(crypto.randomUUID(), now, code, deviceId, now),
-    c.env.DB.prepare(
-      `INSERT INTO trusted_links (id, from_device_id, to_device_id, created_at)
-       SELECT ?, used_by_device_id, creator_device_id, ?
-       FROM pairing_codes
-       WHERE code = ? AND used_by_device_id = ? AND used_at = ?
-       ON CONFLICT (from_device_id, to_device_id) DO NOTHING`,
-    ).bind(crypto.randomUUID(), now, code, deviceId, now),
-  ]);
+  // INSERTs match on `used_at = now`, so they only write the Pairing for this exact claim.
+  // If either Device joined another Pairing since the checks above, the primary key on
+  // pairing_members fails and the whole batch, including the UPDATE, is rolled back.
+  let results: D1Result[];
+  try {
+    results = await c.env.DB.batch([
+      c.env.DB.prepare(
+        `UPDATE pairing_codes
+         SET used_at = ?, used_by_device_id = ?
+         WHERE code = ? AND used_at IS NULL AND expires_at > ? AND creator_device_id != ?`,
+      ).bind(now, deviceId, code, now, deviceId),
+      c.env.DB.prepare(
+        `INSERT INTO pairings (pairing_id, created_at)
+         SELECT ?, ?
+         FROM pairing_codes
+         WHERE code = ? AND used_by_device_id = ? AND used_at = ?`,
+      ).bind(pairingId, now, code, deviceId, now),
+      c.env.DB.prepare(
+        `INSERT INTO pairing_members (device_id, pairing_id)
+         SELECT creator_device_id, ?
+         FROM pairing_codes
+         WHERE code = ? AND used_by_device_id = ? AND used_at = ?`,
+      ).bind(pairingId, code, deviceId, now),
+      c.env.DB.prepare(
+        `INSERT INTO pairing_members (device_id, pairing_id)
+         SELECT used_by_device_id, ?
+         FROM pairing_codes
+         WHERE code = ? AND used_by_device_id = ? AND used_at = ?`,
+      ).bind(pairingId, code, deviceId, now),
+    ]);
+  } catch (error) {
+    if (isUniqueViolation(error)) return c.json({ error: ALREADY_PAIRED }, 409);
+    throw error;
+  }
 
-  if (claim.meta.changes !== 1) {
-    return c.json({ error: "Code is invalid, expired, or already used" }, 400);
+  if (results[0].meta.changes !== 1) {
+    return c.json({ error: INVALID_CODE }, 400);
   }
 
   const peer = await c.env.DB.prepare(

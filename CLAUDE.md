@@ -2,15 +2,15 @@
 
 ## Product Overview & Core Flows
 
-Dual-purpose alert app connecting trusted devices (Actor A ↔ Actor B):
+Dual-purpose alert app connecting two paired **Devices** (a **Pairing**, one **Peer** per **Device**). Use the terms in `GLOSSARY.md` in code, UI copy and docs. Decisions live in `docs/adr/`.
 
-1. **Find My Phone**: Actor B sends a find signal to Actor A's lost phone. On receipt, A's phone wakes up and starts a foreground alert (loud alarm stream audio overriding normal silent/media volume, blinking flashlight, continuous vibration) with an easy Stop action.
-2. **Emergency Signal (SOS)**: Actor A triggers an SOS from a quick-access entry point (e.g., Home Screen widget or Quick Settings tile). Actor B's phone receives the signal and starts a foreground alert (alarm audio, flashlight, vibration, plus optional location).
+1. **Find My Phone**: a **Sender** sends a **Find Signal** to its **Peer**, the **Target**. On receipt, the Target's phone wakes up and starts an **Alert** (loud alarm stream audio overriding normal silent/media volume, blinking flashlight, continuous vibration) with an easy Stop action. Only the Target can stop it.
+2. **Emergency Signal (SOS)**: a **Sender** triggers an **SOS Signal** from a quick-access entry point (e.g., Home Screen widget or Quick Settings tile). The Target starts an **Alert** (alarm audio, flashlight, vibration, plus optional location of the Sender).
 
 ### Signal, Backend & Tech Stack
 - **Signal transport**: High-priority **FCM data-only push messages** (Firebase Spark free tier) — avoid Play-restricted SMS permissions (`RECEIVE_SMS`/`SEND_SMS`).
 - **Backend**: **Cloudflare Workers (TypeScript)** + **Cloudflare D1 (SQLite)** on the free tier (never pauses on inactivity). Use native WebCrypto (`crypto.subtle`) for Firebase Service Account RS256 JWT signing (with OAuth2 token caching) to stay well within the 10 ms Free Tier CPU limit.
-- **Security**: Only explicitly paired/trusted devices (verified in D1) may trigger alerts on each other.
+- **Security**: Only **Devices** in a **Pairing** (verified in D1) may send **Signals** to each other.
 - **Android alert execution**: Use a Foreground Service (`AlertForegroundService`) triggered from `FirebaseMessagingService`, playing audio with `AudioAttributes.USAGE_ALARM`, blinking torch via `CameraManager.setTorchMode()`, and offering an immediate Stop notification/action.
 - **SOS quick access (Android)**: Home Screen widget (Jetpack Glance) and/or Quick Settings `TileService` with accidental-tap protection (e.g., short countdown/confirm).
 
@@ -106,7 +106,7 @@ Current: Wrangler 4, TypeScript 5.7, `@cloudflare/workers-types`, D1 binding `DB
 - **Auth**:
     - Store `devices.auth_secret_hash` as a SHA-256 hash. Never store the raw device secret.
     - Verify the bearer token on every request.
-    - Check the trusted link in D1 before sending any signal.
+    - Check the **Pairing** in D1 before sending any **Signal**.
 - **Pairing**:
     - Enforce `pairing_codes.expires_at`.
     - Make each code single-use.
