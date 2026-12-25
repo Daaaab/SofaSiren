@@ -1,6 +1,7 @@
 package com.jk.sofasiren.pairing.data
 
 import com.jk.sofasiren.pairing.data.network.WorkerApi
+import com.jk.sofasiren.pairing.data.network.WorkerException
 import com.jk.sofasiren.pairing.domain.DeviceCredentials
 import com.jk.sofasiren.pairing.domain.PairingCode
 import com.jk.sofasiren.pairing.domain.PairingRepository
@@ -30,5 +31,19 @@ internal class PairingRepositoryImpl(
         val peer = response.peer?.let { Peer(it.id, it.name, it.platform) }
         if (response.paired && peer != null) store.savePeer(peer)
         return PairingResult(response.paired, peer)
+    }
+
+    override suspend fun clearPairing(credentials: DeviceCredentials) {
+        try {
+            api.deleteDevice(credentials.deviceId, credentials.authSecret)
+        } catch (error: WorkerException) {
+            // 401: the backend no longer knows this device, so there is nothing left to delete there.
+            if (error.status != HTTP_UNAUTHORIZED) throw error
+        }
+        store.clear()
+    }
+
+    private companion object {
+        const val HTTP_UNAUTHORIZED = 401
     }
 }

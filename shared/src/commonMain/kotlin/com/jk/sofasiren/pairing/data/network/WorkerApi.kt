@@ -8,6 +8,7 @@ import com.jk.sofasiren.pairing.data.network.model.pairing.CreateCodeResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.delete
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -39,12 +40,18 @@ internal class WorkerApi(private val client: HttpClient, private val baseUrl: St
             setBody(ClaimRequest(code = code))
         }.checked().body()
 
+    suspend fun deleteDevice(deviceId: String, authSecret: String) {
+        client.delete("$baseUrl/devices/me") {
+            authorize(deviceId, authSecret)
+        }.checked()
+    }
+
     private fun HttpRequestBuilder.authorize(deviceId: String, authSecret: String) {
         header(HttpHeaders.Authorization, "Bearer $deviceId.$authSecret")
     }
 
     private suspend fun HttpResponse.checked(): HttpResponse {
-        if (!status.isSuccess()) throw WorkerException("HTTP ${status.value}: ${bodyAsText()}")
+        if (!status.isSuccess()) throw WorkerException(status.value, "HTTP ${status.value}: ${bodyAsText()}")
         return this
     }
 }

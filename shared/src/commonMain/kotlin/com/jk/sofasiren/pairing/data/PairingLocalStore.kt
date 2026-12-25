@@ -48,6 +48,10 @@ internal class PairingLocalStore(
             it[PEER_PLATFORM] = peer.platform
         }
     }
+    
+    suspend fun clear() {
+        dataStore.edit { it.clear() }
+    }
 
     private companion object {
         val DEVICE_ID = stringPreferencesKey("device_id")
