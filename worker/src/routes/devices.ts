@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { generateSecret, sha256Hex } from "../auth";
+import { generateSecret, requireDevice, sha256Hex } from "../auth";
 import type { AppEnv } from "../env";
+import { endPairing } from "../pairings";
 
 const RegisterBody = z.object({
   name: z.string().trim().min(1).max(64),
@@ -37,4 +38,12 @@ devices.post("/register", async (c) => {
     .run();
 
   return c.json({ deviceId, authSecret }, 201);
+});
+
+// Device Reset: ends the Device's Pairing, then forgets the Device. The app must register again afterwards.
+devices.delete("/me", requireDevice, async (c) => {
+  const deviceId = c.get("deviceId");
+  await endPairing(c.env.DB, deviceId);
+  await c.env.DB.prepare("DELETE FROM devices WHERE device_id = ?").bind(deviceId).run();
+  return c.body(null, 204);
 });

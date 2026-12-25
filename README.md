@@ -70,6 +70,7 @@ Then replace the placeholder URL inside it with your Worker's URL.
 1. Keep the backend running: `cd worker` and `npm run dev`, as in step 1.
 2. In Android Studio, open the **Build Variants** panel and select `devDebug`. Then run `androidApp` on an emulator.
    Or from the terminal: `./gradlew :androidApp:installDevDebug`.
+   - On the emulator, run `adb reverse tcp:8787 tcp:8787` after each emulator start. `dev.properties` uses `127.0.0.1`, which the device reaches through this tunnel. The emulator's `10.0.2.2` route timed out for the app on our test machine.
 3. To use a physical phone, the phone and your computer must be on the same Wi-Fi network:
    - Find your computer's LAN IP address.
    - Restart the Worker with `npm run dev -- --ip 0.0.0.0`.
@@ -85,6 +86,31 @@ Use the run configurations provided by the run widget in your IDE's toolbar. You
 - Android dev app: `./gradlew :androidApp:assembleDevDebug`
 - Android production app: `./gradlew :androidApp:assembleProdRelease`
 - iOS app: open the [/iosApp](./iosApp) directory in Xcode and run it from there.
+
+### Debugging the dev app
+
+Debug builds log every HTTP request and response to logcat under the tag `Ktor`, with request and response bodies. Device secrets and bearer tokens are replaced with `<redacted>`. Release builds don't log anything.
+
+1. Start the Worker: `cd worker` and `npm run dev`. Each request also appears in this terminal with its status code.
+2. On the emulator, forward the Worker to the device. Run this after every emulator start and every adb restart, because the forwarding is not kept:
+
+   ```bash
+   adb reverse tcp:8787 tcp:8787
+   ```
+
+3. Run `devDebug` from Android Studio, or run `./gradlew :androidApp:installDevDebug`.
+4. Watch the logs in a terminal:
+
+   ```bash
+   adb logcat -s Ktor
+   ```
+
+   In Android Studio, filter the Logcat window by the tag `Ktor`.
+
+If a request fails, the logs show the exception:
+
+- `ConnectException: Failed to connect to /127.0.0.1:8787`: the Worker isn't running, or the `adb reverse` step is missing.
+- `Connect timeout has expired` on `10.0.2.2`: the app's route to `10.0.2.2` is broken on some emulators. `dev.properties` uses `127.0.0.1` through the `adb reverse` tunnel to avoid it.
 
 ### Running tests
 

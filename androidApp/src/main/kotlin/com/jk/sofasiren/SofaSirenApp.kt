@@ -12,7 +12,7 @@ class SofaSirenApp : Application() {
         super.onCreate()
         startKoin {
             androidContext(this@SofaSirenApp)
-            modules(sharedModules + androidPlatformModule(this@SofaSirenApp, AppConfig(BuildConfig.WORKER_BASE_URL)))
+            modules(sharedModules + androidPlatformModule(this@SofaSirenApp, AppConfig(BuildConfig.WORKER_BASE_URL, BuildConfig.DEBUG)))
         }
     }
 }

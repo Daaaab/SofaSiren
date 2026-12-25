@@ -13,7 +13,7 @@ import org.koin.dsl.module
 /** Android bindings for what `sharedModules` expects: config, HttpClient, DataStore and the Keystore cipher. */
 fun androidPlatformModule(context: Context, config: AppConfig) = module {
     single { config }
-    single { createAndroidHttpClient() }
+    single { createAndroidHttpClient(debug = config.debug) }
     single<DataStore<Preferences>> {
         PreferenceDataStoreFactory.create { context.filesDir.resolve("sofasiren.preferences_pb") }
     }

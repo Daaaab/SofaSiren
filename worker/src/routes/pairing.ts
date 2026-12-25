@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { requireDevice } from "../auth";
 import type { AppEnv } from "../env";
+import { endPairing, findPeer, isPaired } from "../pairings";
 
 const CODE_TTL_MS = 5 * 60 * 1000;
 const CODE_LENGTH = 8;
@@ -34,15 +35,6 @@ function isUniqueViolation(error: unknown): boolean {
 
 const ALREADY_PAIRED = "Already paired. Unpair first.";
 const INVALID_CODE = "Code is invalid, expired, or already used";
-
-/** A Device belongs to at most one Pairing. */
-async function isPaired(db: D1Database, deviceId: string): Promise<boolean> {
-  const row = await db
-    .prepare("SELECT 1 AS paired FROM pairing_members WHERE device_id = ?")
-    .bind(deviceId)
-    .first();
-  return row !== null;
-}
 
 export const pairing = new Hono<AppEnv>();
 
@@ -141,14 +133,17 @@ pairing.post("/claim", async (c) => {
     return c.json({ error: INVALID_CODE }, 400);
   }
 
-  const peer = await c.env.DB.prepare(
-    "SELECT device_id, display_name, platform FROM devices WHERE device_id = ?",
-  )
-    .bind(pending.creator_device_id)
-    .first<{ device_id: string; display_name: string; platform: string }>();
+  return c.json({ paired: true, peer: await findPeer(c.env.DB, deviceId) });
+});
 
-  return c.json({
-    paired: true,
-    peer: peer ? { id: peer.device_id, name: peer.display_name, platform: peer.platform } : null,
-  });
+// This Device's current Peer. The Worker is the source of truth; the app's saved Peer is only a cache.
+pairing.get("/", async (c) => {
+  const peer = await findPeer(c.env.DB, c.get("deviceId"));
+  return c.json({ paired: peer !== null, peer });
+});
+
+// Unpairing: either Device can end the Pairing alone. Succeeds even if there is nothing to end.
+pairing.delete("/", async (c) => {
+  await endPairing(c.env.DB, c.get("deviceId"));
+  return c.body(null, 204);
 });

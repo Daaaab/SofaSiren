@@ -30,6 +30,7 @@ kotlin {
     sourceSets {
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)
+            implementation(libs.ktor.client.logging)
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
         }
