@@ -1,26 +1,48 @@
-This is a Kotlin Multiplatform project targeting Android, iOS.
+# Sofa Siren
 
-* [/iosApp](./iosApp/iosApp) contains an iOS application. Even if you’re sharing your UI with Compose Multiplatform,
-  you need this entry point for your iOS app. This is also where you should add SwiftUI code for your project.
+Sofa Siren is a Kotlin Multiplatform application targeting Android and iOS.
 
-* [/shared](./shared/src) is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-  - [commonMain](./shared/src/commonMain/kotlin) is for code that’s common for all targets.
-  - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-    For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-    the [iosMain](./shared/src/iosMain/kotlin) folder would be the right place for such calls.
-    Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./shared/src/jvmMain/kotlin)
-    folder is the appropriate location.
+This repository contains:
+- **Android app** – the Android application.
+- **iOS app** – the iOS application.
+- **Shared code** – functionality shared between Android and iOS.
+- **Backend** – a Cloudflare Worker responsible for server-side functionality.
 
-## Getting started (first run)
+---
 
-### Prerequisites
+# 🚀 Getting Started
 
-- Android Studio, with the JDK it bundles.
-- Node.js LTS with npm, for the backend in [/worker](./worker).
-- A free Cloudflare account, and `npx wrangler login` run once. Creating the D1 database needs it, even for local development.
+This guide will help you set up the project and run the Android application locally.
 
-### 1. Run the backend locally
+You only need to complete the initial setup once. After that, starting the app is straightforward.
+
+## 1. What you need
+
+Before getting started, install the following:
+
+| Software | Purpose |
+|---|---|
+| Android Studio | Build and run the Android app |
+| Node.js (LTS) + npm | Run the backend |
+| Cloudflare account (free) | Host and manage the backend database |
+| Git | Clone the repository |
+
+**Important:** Android Studio includes its own JDK, so you don't need to install Java separately.
+
+You also need an Android emulator or a physical Android device.
+
+## 2. Initial setup
+
+There are two components that need to be configured before running the application:
+
+1. Backend (Cloudflare Worker).
+2. Android application.
+
+### Step 2.1 – Set up the backend
+
+The backend runs locally on your computer during development.
+
+Open a terminal and execute:
 
 ```bash
 cd worker
@@ -28,97 +50,240 @@ npm install
 cp wrangler.example.toml wrangler.toml
 ```
 
-Edit `worker/wrangler.toml` and replace the `REPLACE_WITH_*` placeholders:
+Next, configure your Cloudflare credentials:
 
-- `database_id`: create the database with `npx wrangler d1 create sofa-siren-db` and copy the ID it prints.
-- Each `namespace_id`: any two different numbers. They only need to be unique within your Cloudflare account.
+1. Create a free account at Cloudflare.
+2. Run the following command and follow the authentication instructions:
 
-Then apply the migrations and start the server:
+```bash
+npx wrangler login
+```
+
+3. Create the local development database:
+
+```bash
+npx wrangler d1 create sofa-siren-db
+```
+
+4. Open `worker/wrangler.toml` and replace the placeholders:
+
+- `database_id` – paste the ID returned by the previous command.
+- Each `namespace_id` – use a different number for each namespace. They only need to be unique within your Cloudflare account.
+
+Now initialize the database:
 
 ```bash
 npm run db:migrate:local
-npm run dev
 ```
 
-The server runs on `http://localhost:8787`. Check it with:
+Your backend is ready!
 
-```bash
-curl -s localhost:8787/health
-```
+### Step 2.2 – Configure the Android application
 
-The full pairing walkthrough is in [worker/README.md](./worker/README.md). `.dev.vars` (Firebase values) is not needed until push notifications are added.
+The project uses three Android configurations (called *build variants*).
 
-### 2. Configure the Android app
+You don't need to understand the technical differences right now. Just know that:
 
-The Android app has two product flavors, and each one sets the Worker URL:
+| Configuration | Description |
+|---|---|
+| `dev` | Connects to your locally running backend. |
+| `local` | Also connects to your locally running backend, but uses a separate configuration file. |
+| `prod` | Connects to the deployed production backend. |
 
-- `dev`: the local Worker at `http://10.0.2.2:8787`. `10.0.2.2` is the emulator's alias for your computer. It installs as `com.jk.sofasiren.dev`, so it can sit beside the production app.
-- `prod`: the deployed Worker.
+For local development, we'll use **dev**.
 
-The URLs are in `androidApp/config/`. `dev.properties` is committed. `production.properties` is gitignored, and the build fails without it, so create it once:
+First, create the production configuration file:
 
 ```bash
 cp androidApp/config/production.properties.example androidApp/config/production.properties
 ```
 
-Then replace the placeholder URL inside it with your Worker's URL.
+Open `androidApp/config/production.properties` and replace the placeholder URL with your deployed Worker's URL.
 
-`google-services.json` is not needed yet. It's required once Firebase messaging is added.
+This file is required by the build, even if you're only running the development version.
 
-### 3. Run the dev variant against your local Worker
+### Step 2.3 – Configure Firebase (dev and local)
 
-1. Keep the backend running: `cd worker` and `npm run dev`, as in step 1.
-2. In Android Studio, open the **Build Variants** panel and select `devDebug`. Then run `androidApp` on an emulator.
-   Or from the terminal: `./gradlew :androidApp:installDevDebug`.
-   - On the emulator, run `adb reverse tcp:8787 tcp:8787` after each emulator start. `dev.properties` uses `127.0.0.1`, which the device reaches through this tunnel. The emulator's `10.0.2.2` route timed out for the app on our test machine.
-3. To use a physical phone, the phone and your computer must be on the same Wi-Fi network:
-   - Find your computer's LAN IP address.
-   - Restart the Worker with `npm run dev -- --ip 0.0.0.0`.
-   - In `androidApp/config/dev.properties`, set `workerBaseUrl` to `http://<LAN-IP>:8787`.
-   - Rebuild the app.
+The `dev` and `local` configurations require a Firebase configuration file.
 
-The production build is `prodDebug` or `prodRelease`. It always uses the deployed Worker, so the local server isn't involved.
+To obtain it:
 
-### Running the apps
+1. Open the Firebase Console.
+2. Select your Firebase project.
+3. Register or select your Android application.
+4. Download `google-services.json`.
 
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and options:
+Place the downloaded file in:
 
-- Android dev app: `./gradlew :androidApp:assembleDevDebug`
-- Android production app: `./gradlew :androidApp:assembleProdRelease`
-- iOS app: open the [/iosApp](./iosApp) directory in Xcode and run it from there.
+```text
+androidApp/src/dev/google-services.json
+```
 
-### Debugging the dev app
+Then make a copy for the local configuration:
 
-Debug builds log every HTTP request and response to logcat under the tag `Ktor`, with request and response bodies. Device secrets and bearer tokens are replaced with `<redacted>`. Release builds don't log anything.
+```bash
+cp androidApp/src/dev/google-services.json androidApp/src/local/google-services.json
+```
 
-1. Start the Worker: `cd worker` and `npm run dev`. Each request also appears in this terminal with its status code.
-2. On the emulator, forward the Worker to the device. Run this after every emulator start and every adb restart, because the forwarding is not kept:
+**Important:** These files contain project configuration and are excluded from Git. Never commit them.
 
-   ```bash
-   adb reverse tcp:8787 tcp:8787
-   ```
-
-3. Run `devDebug` from Android Studio, or run `./gradlew :androidApp:installDevDebug`.
-4. Watch the logs in a terminal:
-
-   ```bash
-   adb logcat -s Ktor
-   ```
-
-   In Android Studio, filter the Logcat window by the tag `Ktor`.
-
-If a request fails, the logs show the exception:
-
-- `ConnectException: Failed to connect to /127.0.0.1:8787`: the Worker isn't running, or the `adb reverse` step is missing.
-- `Connect timeout has expired` on `10.0.2.2`: the app's route to `10.0.2.2` is broken on some emulators. `dev.properties` uses `127.0.0.1` through the `adb reverse` tunnel to avoid it.
-
-### Running tests
-
-Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
-
-- Android tests: `./gradlew :shared:testAndroidHostTest`
-- iOS tests: `./gradlew :shared:iosSimulatorArm64Test`
+The production configuration does not currently use this file.
 
 ---
 
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…
+# ▶️ Running the Application
+
+Once the initial setup is complete, you're ready to run Sofa Siren.
+
+## 3. Start the backend
+
+Every time you want to run the application against your local backend, start the Worker.
+
+Open a terminal:
+
+```bash
+cd worker
+npm run dev
+```
+
+The backend should now be available at:
+
+```text
+http://localhost:8787
+```
+
+You can check whether it's running by opening the following address in your browser:
+
+```text
+http://localhost:8787/health
+```
+
+Keep this terminal window open while using the application.
+
+## 4. Run the Android application
+
+1. Open the project in Android Studio.
+2. Wait for Gradle synchronization to finish.
+3. Open the **Build Variants** panel.
+4. Select `devDebug` for the `androidApp` module.
+5. Start your Android emulator.
+6. Click **Run ▶** in Android Studio.
+
+Your application should now start.
+
+### Important: Connect the emulator to your backend
+
+The Android emulator needs a connection to the backend running on your computer.
+
+After starting the emulator, open a terminal and execute:
+
+```bash
+adb reverse tcp:8787 tcp:8787
+```
+
+This command forwards requests from the emulator to your computer.
+
+**You must execute this command every time you restart the emulator.**
+
+Without it, the application won't be able to communicate with your local backend.
+
+### Alternative: Run using the terminal
+
+You can also install the application directly using Gradle:
+
+For `dev`:
+
+```bash
+./gradlew :androidApp:installDevDebug
+```
+
+For `local`:
+
+```bash
+./gradlew :androidApp:installLocalDebug
+```
+
+---
+
+# 📱 Using a Physical Android Device
+
+You can also run the application on your physical phone.
+
+In this case, the phone and your computer must be connected to the same Wi-Fi network.
+
+Follow these steps:
+
+1. Find your computer's local network IP address (LAN IP).
+2. Start the backend with network access enabled:
+
+```bash
+cd worker
+npm run dev -- --ip 0.0.0.0
+```
+
+3. Open `androidApp/config/dev.properties`.
+4. Update `workerBaseUrl` to use your computer's IP address:
+
+```properties
+workerBaseUrl=http://YOUR-LAN-IP:8787
+```
+
+For example:
+
+```properties
+workerBaseUrl=http://192.168.1.100:8787
+```
+
+5. Rebuild and run the Android application.
+
+If you're using the `local` configuration, update `androidApp/config/local-worker.properties` instead.
+
+---
+
+# ⚙️ Understanding the Build Configurations
+
+The project has three Android product flavors.
+
+| Flavor | Backend | Application ID | Intended use |
+|---|---|---|---|
+| `dev` | Local Worker | `com.jk.sofasiren.dev` | Local development |
+| `local` | Local Worker | `com.jk.sofasiren.dev` | Alternative local configuration |
+| `prod` | Deployed Worker | `com.jk.sofasiren` | Production |
+
+A few things worth knowing:
+
+- `dev` and `local` share the same application ID and Firebase application. Installing one replaces the other.
+- `prod` has a separate application ID, so it can be installed alongside the development version.
+- `dev` uses `androidApp/config/dev.properties`.
+- `local` uses `androidApp/config/local-worker.properties`.
+- `prod` uses `androidApp/config/production.properties`.
+
+The production configuration always connects to the deployed backend. You don't need to start your local Worker when running it.
+
+### Available build commands
+
+| Build | Command |
+|---|---|
+| Android Dev | `./gradlew :androidApp:assembleDevDebug` |
+| Android Local | `./gradlew :androidApp:assembleLocalDebug` |
+| Android Production | `./gradlew :androidApp:assembleProdRelease` |
+
+---
+
+# 🔍 Troubleshooting
+
+## The application cannot connect to the backend
+
+**Symptom:** The application fails to communicate with the server.
+
+Check the following:
+
+1. Is the backend running?
+2. Did you execute `adb reverse tcp:8787 tcp:8787` after starting the emulator?
+3. Is the correct backend URL configured in your properties file?
+
+### Common connection errors
+
+| Error | Possible cause | Solution |
+|---|---|---|
+| `ConnectException: Failed to connect to /127.0.0.1:8787` | Backend isn't
