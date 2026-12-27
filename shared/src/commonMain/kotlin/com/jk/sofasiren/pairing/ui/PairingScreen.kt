@@ -147,13 +147,13 @@ private fun ConfirmationDialog(confirmation: PendingConfirmation, onConfirm: () 
     val (title, text, confirmLabel) = when (confirmation) {
         PendingConfirmation.Unpair -> Triple(
             "Unpair?",
-            "This ends the pairing on both phones. You can pair again afterwards.",
+            "This ends the pairing on both devices. You can pair again afterwards.",
             "Unpair",
         )
 
         PendingConfirmation.Reset -> Triple(
             "Reset device?",
-            "This removes this phone from the server and ends any pairing. " +
+            "This removes this device from the server and ends any pairing. " +
                 "You will need to register and pair again.",
             "Reset",
         )
@@ -173,7 +173,7 @@ private fun RegisterStep(state: PairingUiState, onAction: (PairingAction) -> Uni
     OutlinedTextField(
         value = state.nameInput,
         onValueChange = { onAction(PairingAction.NameChanged(it)) },
-        label = { Text("Phone name") },
+        label = { Text("Device name") },
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
@@ -216,7 +216,7 @@ private fun ShowCode(state: PairingUiState, onAction: (PairingAction) -> Unit) {
         Button(onClick = { onAction(PairingAction.CreateCode) }, enabled = !state.isBusy) { Text("Create code") }
         return
     }
-    Text("Enter this code on the other phone", style = MaterialTheme.typography.bodyMedium)
+    Text("Enter this code on the other device", style = MaterialTheme.typography.bodyMedium)
     Text(code, style = MaterialTheme.typography.headlineMedium)
     if (state.codeExpired) {
         Text("This code has expired.")

@@ -25,7 +25,7 @@ enum class PairMode { ShowCode, EnterCode }
 
 data class PairingUiState(
     val isLoaded: Boolean = false,
-    val nameInput: String = "My Phone",
+    val nameInput: String = "My Device",
     val credentials: DeviceCredentials? = null,
     val pairMode: PairMode? = null,
     val pairingCode: String? = null,
@@ -55,7 +55,7 @@ sealed interface PairingAction {
     data class ClaimInputChanged(val value: String) : PairingAction
     data object Claim : PairingAction
 
-    /** The Creator asks the service whether the other phone has entered the code. */
+    /** The Creator asks the service whether the other device has entered the code. */
     data object ConfirmPaired : PairingAction
 
     /** Silent refresh when the app opens or resumes. */
@@ -190,7 +190,7 @@ class PairingViewModel(private val repository: PairingRepository) : ViewModel() 
     private fun withCredentials(block: suspend (DeviceCredentials) -> String?) {
         val credentials = _state.value.credentials
         if (credentials == null) {
-            _state.update { it.copy(message = "Register this phone first") }
+            _state.update { it.copy(message = "Register this device first") }
             return
         }
         request { block(credentials) }
@@ -229,8 +229,8 @@ class PairingViewModel(private val repository: PairingRepository) : ViewModel() 
         const val MESSAGE_PAIRING_INCOMPLETE = "Pairing incomplete"
         const val MESSAGE_UNREACHABLE = "Couldn't reach the server"
         const val MESSAGE_INVALID_CODE = "Code not valid or expired. Check it and try again"
-        const val MESSAGE_FORGOTTEN = "This phone is no longer registered. Register it again."
+        const val MESSAGE_FORGOTTEN = "This device is no longer registered. Register it again."
         const val MESSAGE_UNPAIRED = "Unpaired"
-        const val MESSAGE_RESET = "Device reset. Register this phone to start again."
+        const val MESSAGE_RESET = "Device reset. Register this device to start again."
     }
 }

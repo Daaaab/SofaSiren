@@ -214,7 +214,7 @@ class PairingViewModelTest {
         viewModel.onAction(PairingAction.Refresh)
 
         assertEquals(WizardStep.Register, viewModel.state.value.step)
-        assertEquals("This phone is no longer registered. Register it again.", viewModel.state.value.message)
+        assertEquals("This device is no longer registered. Register it again.", viewModel.state.value.message)
     }
 
     @Test
