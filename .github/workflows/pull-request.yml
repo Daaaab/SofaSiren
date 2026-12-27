@@ -29,6 +29,17 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
+      - name: Write google-services.json for dev flavor
+        env:
+          GOOGLE_SERVICES_B64: ${{ secrets.GOOGLE_SERVICES_B64 }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_B64" ]; then
+            echo "::error::Secret GOOGLE_SERVICES_B64 is not set (repo Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICES_B64" | base64 -d > androidApp/src/dev/google-services.json
+          python3 -c "import json; json.load(open('androidApp/src/dev/google-services.json')); print('google-services.json is valid JSON')"
+
       - name: Build debug APK
         run: ./gradlew :androidApp:assembleDevDebug --no-daemon
 

@@ -1,5 +1,6 @@
 package com.jk.sofasiren.pairing.ui
 
+import com.jk.sofasiren.pairing.domain.SignalType
 import com.jk.sofasiren.pairing.ui.model.PairMode
 
 sealed interface PairingAction {
@@ -19,4 +20,7 @@ sealed interface PairingAction {
     data object Refresh : PairingAction
     data object Unpair : PairingAction
     data object ResetDevice : PairingAction
+
+    /** Sends a Signal to the Peer. */
+    data class SendSignal(val type: SignalType) : PairingAction
 }

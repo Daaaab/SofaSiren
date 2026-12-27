@@ -5,6 +5,7 @@ import com.jk.sofasiren.pairing.domain.InvalidPairingCodeException
 import com.jk.sofasiren.pairing.domain.PairingCode
 import com.jk.sofasiren.pairing.domain.PairingRepository
 import com.jk.sofasiren.pairing.domain.Peer
+import com.jk.sofasiren.pairing.domain.SignalType
 import kotlinx.coroutines.CompletableDeferred
 
 /** In-memory stand-in for the service and the local cache. */
@@ -60,6 +61,22 @@ class FakePairingRepository : PairingRepository {
         refreshGate?.await()
         savedPeer = answer
         return answer
+    }
+
+    /** Push tokens the app has saved on the service, in order. */
+    val pushTokensRegistered = mutableListOf<String>()
+
+    /** Signals the Sender has sent, in order. */
+    val sentSignals = mutableListOf<SignalType>()
+
+    override suspend fun registerPushToken(credentials: DeviceCredentials, token: String) {
+        failure?.let { throw it }
+        pushTokensRegistered += token
+    }
+
+    override suspend fun sendSignal(credentials: DeviceCredentials, type: SignalType) {
+        failure?.let { throw it }
+        sentSignals += type
     }
 
     override suspend fun unpair(credentials: DeviceCredentials) {

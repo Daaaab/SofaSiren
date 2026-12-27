@@ -6,7 +6,10 @@ import com.jk.sofasiren.pairing.domain.DeviceCredentials
 import com.jk.sofasiren.pairing.domain.DeviceForgottenException
 import com.jk.sofasiren.pairing.domain.InvalidPairingCodeException
 import com.jk.sofasiren.pairing.domain.PairingRepository
+import com.jk.sofasiren.pairing.domain.PushTokenSource
 import com.jk.sofasiren.pairing.domain.ServerUnreachableException
+import com.jk.sofasiren.pairing.domain.SignalNotSentException
+import com.jk.sofasiren.pairing.domain.SignalType
 import com.jk.sofasiren.pairing.ui.model.PairMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -18,7 +21,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 
-class PairingViewModel(private val repository: PairingRepository) : ViewModel() {
+class PairingViewModel(
+    private val repository: PairingRepository,
+    private val pushTokens: PushTokenSource,
+) : ViewModel() {
 
     private val _state = MutableStateFlow(PairingUiState())
     val state: StateFlow<PairingUiState> = _state.asStateFlow()
@@ -42,6 +48,7 @@ class PairingViewModel(private val repository: PairingRepository) : ViewModel() 
             PairingAction.Register -> request {
                 val credentials = repository.registerDevice(_state.value.nameInput.trim())
                 _state.update { it.copy(credentials = credentials) }
+                syncPushToken(credentials)
                 null
             }
 
@@ -66,6 +73,7 @@ class PairingViewModel(private val repository: PairingRepository) : ViewModel() 
                 val peer = repository.claimPairingCode(credentials, _state.value.claimInput.trim())
                 expiryJob?.cancel()
                 _state.update { it.copy(pairedWith = peer) }
+                syncPushToken(credentials)
                 null
             }
 
@@ -76,8 +84,15 @@ class PairingViewModel(private val repository: PairingRepository) : ViewModel() 
                 } else {
                     expiryJob?.cancel()
                     _state.update { it.copy(pairedWith = peer) }
+                    syncPushToken(credentials)
                     null
                 }
+            }
+
+            is PairingAction.SendSignal -> withCredentials { credentials ->
+                repository.sendSignal(credentials, action.type)
+                val label = if (action.type == SignalType.SOS) "SOS" else "Find signal"
+                "$label sent to ${_state.value.pairedWith?.name ?: "your other device"}"
             }
 
             PairingAction.Refresh -> refreshQuietly()
@@ -119,6 +134,7 @@ class PairingViewModel(private val repository: PairingRepository) : ViewModel() 
                 val peer = repository.refreshPeer(credentials)
                 // A claim, confirmation or unpairing that finished while we waited is newer than this answer.
                 _state.update { if (it.pairedWith == peerAtStart) it.copy(pairedWith = peer) else it }
+                syncPushToken(credentials)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: DeviceForgottenException) {
@@ -126,6 +142,23 @@ class PairingViewModel(private val repository: PairingRepository) : ViewModel() 
             } catch (error: Exception) {
                 // Offline or a service error: keep the current screen.
             }
+        }
+    }
+
+    /**
+     * Gives the service our push token, so the Peer can send us Signals. Quiet on purpose: if it fails, the next
+     * app resume tries again. A Device the service has forgotten is still reported to the caller.
+     */
+    private suspend fun syncPushToken(credentials: DeviceCredentials) {
+        val token = pushTokens.currentToken() ?: return
+        try {
+            repository.registerPushToken(credentials, token)
+        } catch (error: DeviceForgottenException) {
+            throw error
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            // Retried on the next resume.
         }
     }
 
@@ -171,6 +204,8 @@ class PairingViewModel(private val repository: PairingRepository) : ViewModel() 
                 fail(MESSAGE_UNREACHABLE)
             } catch (error: InvalidPairingCodeException) {
                 fail(MESSAGE_INVALID_CODE)
+            } catch (error: SignalNotSentException) {
+                fail(error.message ?: MESSAGE_SIGNAL_NOT_SENT)
             } catch (error: Exception) {
                 fail("Error: ${error.message ?: error::class.simpleName}")
             }
@@ -187,6 +222,7 @@ class PairingViewModel(private val repository: PairingRepository) : ViewModel() 
         const val MESSAGE_INVALID_CODE = "Code not valid or expired. Check it and try again"
         const val MESSAGE_FORGOTTEN = "This device is no longer registered. Register it again."
         const val MESSAGE_UNPAIRED = "Unpaired"
+        const val MESSAGE_SIGNAL_NOT_SENT = "Signal not sent. Try again."
         const val MESSAGE_RESET = "Device reset. Register this device to start again."
     }
 }

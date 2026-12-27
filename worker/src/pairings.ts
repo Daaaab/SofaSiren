@@ -30,6 +30,24 @@ export async function findPeer(db: D1Database, deviceId: string): Promise<Peer |
   return row ? { id: row.device_id, name: row.display_name, platform: row.platform } : null;
 }
 
+/** The Peer and its push token, for sending a Signal. The token is null until the Peer registers one. */
+export async function findPeerPushToken(
+  db: D1Database,
+  deviceId: string,
+): Promise<{ id: string; fcmToken: string | null } | null> {
+  const row = await db
+    .prepare(
+      `SELECT d.device_id, d.fcm_token
+       FROM pairing_members me
+       JOIN pairing_members other ON other.pairing_id = me.pairing_id AND other.device_id != me.device_id
+       JOIN devices d ON d.device_id = other.device_id
+       WHERE me.device_id = ?`,
+    )
+    .bind(deviceId)
+    .first<{ device_id: string; fcm_token: string | null }>();
+  return row ? { id: row.device_id, fcmToken: row.fcm_token } : null;
+}
+
 /**
  * Ends the Device's Pairing, if it has one, so both Devices are free to pair again.
  * Also drops both Devices' unused Pairing Codes. Safe to call when not paired.

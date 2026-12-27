@@ -8,3 +8,6 @@ data class DeviceCredentials(val deviceId: String, val authSecret: String) {
 data class Peer(val id: String, val name: String, val platform: String)
 
 data class PairingCode(val code: String, val expiresInSeconds: Int)
+
+/** The kinds of Signal a Sender can send. The name is what the Worker expects. */
+enum class SignalType { FIND, SOS }
