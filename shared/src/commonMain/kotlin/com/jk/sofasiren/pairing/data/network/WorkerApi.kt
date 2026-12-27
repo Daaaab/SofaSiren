@@ -5,10 +5,12 @@ import com.jk.sofasiren.pairing.data.network.model.device.RegisterResponse
 import com.jk.sofasiren.pairing.data.network.model.pairing.ClaimRequest
 import com.jk.sofasiren.pairing.data.network.model.pairing.ClaimResponse
 import com.jk.sofasiren.pairing.data.network.model.pairing.CreateCodeResponse
+import com.jk.sofasiren.pairing.data.network.model.pairing.PairingStatusResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.delete
+import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -39,6 +41,17 @@ internal class WorkerApi(private val client: HttpClient, private val baseUrl: St
             contentType(ContentType.Application.Json)
             setBody(ClaimRequest(code = code))
         }.checked().body()
+
+    suspend fun getPairing(deviceId: String, authSecret: String): PairingStatusResponse =
+        client.get("$baseUrl/pairing") {
+            authorize(deviceId, authSecret)
+        }.checked().body()
+
+    suspend fun unpair(deviceId: String, authSecret: String) {
+        client.delete("$baseUrl/pairing") {
+            authorize(deviceId, authSecret)
+        }.checked()
+    }
 
     suspend fun deleteDevice(deviceId: String, authSecret: String) {
         client.delete("$baseUrl/devices/me") {

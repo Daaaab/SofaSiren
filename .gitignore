@@ -10,7 +10,6 @@ local.properties
 !.idea/runConfigurations.xml
 !.idea/codeStyles/
 !.idea/inspectionProfiles/
-!.idea/gradle.xml
 !.idea/compiler.xml
 !.idea/vcs.xml
 .DS_Store
