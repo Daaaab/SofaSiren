@@ -20,6 +20,7 @@ fun workerBaseUrl(environment: String): String? {
 }
 
 val devWorkerUrl = checkNotNull(workerBaseUrl("dev")) { "Missing or unset workerBaseUrl in androidApp/config/dev.properties" }
+val localWorkerUrl = checkNotNull(workerBaseUrl("local-worker")) { "Missing or unset workerBaseUrl in androidApp/config/local-worker.properties" }
 val prodWorkerUrl = workerBaseUrl("production")
 
 kotlin {
@@ -39,6 +40,7 @@ dependencies {
     debugImplementation(libs.compose.uiTooling)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
+    implementation(libs.timber)
 }
 
 android {
@@ -64,6 +66,13 @@ android {
             // Separate app id so dev and production can be installed side by side.
             applicationIdSuffix = ".dev"
             buildConfigField("String", "WORKER_BASE_URL", "\"$devWorkerUrl\"")
+        }
+        create("local") {
+            dimension = "environment"
+            // Same app id and Firebase app as dev (src/local/google-services.json is a copy of src/dev's).
+            // Installing this flavor replaces the dev build on a phone.
+            applicationIdSuffix = ".dev"
+            buildConfigField("String", "WORKER_BASE_URL", "\"$localWorkerUrl\"")
         }
         create("prod") {
             dimension = "environment"

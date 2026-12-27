@@ -10,6 +10,8 @@ import com.jk.sofasiren.pairing.domain.PairingCode
 import com.jk.sofasiren.pairing.domain.PairingRepository
 import com.jk.sofasiren.pairing.domain.Peer
 import com.jk.sofasiren.pairing.domain.ServerUnreachableException
+import com.jk.sofasiren.pairing.domain.SignalNotSentException
+import com.jk.sofasiren.pairing.domain.SignalType
 import kotlinx.coroutines.CancellationException
 
 internal class PairingRepositoryImpl(
@@ -47,6 +49,18 @@ internal class PairingRepositoryImpl(
         val peer = authorized { api.getPairing(credentials.deviceId, credentials.authSecret) }.peer?.toPeer()
         if (peer != null) store.savePeer(peer) else store.clearPeer()
         return peer
+    }
+
+    override suspend fun registerPushToken(credentials: DeviceCredentials, token: String) {
+        authorized { api.registerPushToken(credentials.deviceId, credentials.authSecret, token) }
+    }
+
+    override suspend fun sendSignal(credentials: DeviceCredentials, type: SignalType) {
+        try {
+            authorized { api.sendSignal(credentials.deviceId, credentials.authSecret, type.name) }
+        } catch (error: WorkerException) {
+            throw SignalNotSentException(error.message ?: "Signal not sent")
+        }
     }
 
     override suspend fun unpair(credentials: DeviceCredentials) {

@@ -4,6 +4,8 @@ import com.jk.sofasiren.pairing.domain.DeviceCredentials
 import com.jk.sofasiren.pairing.domain.DeviceForgottenException
 import com.jk.sofasiren.pairing.domain.Peer
 import com.jk.sofasiren.pairing.domain.ServerUnreachableException
+import com.jk.sofasiren.pairing.domain.SignalNotSentException
+import com.jk.sofasiren.pairing.domain.SignalType
 import com.jk.sofasiren.pairing.ui.model.PairMode
 import com.jk.sofasiren.pairing.ui.model.WizardStep
 import kotlinx.coroutines.CompletableDeferred
@@ -27,6 +29,7 @@ import kotlin.test.assertTrue
 class PairingViewModelTest {
 
     private val repository = FakePairingRepository()
+    private val pushTokens = FakePushTokenSource()
     private val credentials = DeviceCredentials("dev_1", "secret")
     private val peer = Peer("dev_2", "Anna's Phone", "android")
 
@@ -42,7 +45,7 @@ class PairingViewModelTest {
 
     private fun registeredViewModel(): PairingViewModel {
         repository.savedCredentials = credentials
-        return PairingViewModel(repository)
+        return PairingViewModel(repository, pushTokens)
     }
 
     private fun pairedViewModel(): PairingViewModel {
@@ -53,7 +56,7 @@ class PairingViewModelTest {
 
     @Test
     fun startsAtRegisterWhenNothingIsSaved() {
-        val viewModel = PairingViewModel(repository)
+        val viewModel = PairingViewModel(repository, pushTokens)
 
         assertTrue(viewModel.state.value.isLoaded)
         assertEquals(WizardStep.Register, viewModel.state.value.step)
@@ -71,7 +74,7 @@ class PairingViewModelTest {
 
     @Test
     fun registeringMovesToPair() {
-        val viewModel = PairingViewModel(repository)
+        val viewModel = PairingViewModel(repository, pushTokens)
 
         viewModel.onAction(PairingAction.Register)
 
@@ -278,5 +281,35 @@ class PairingViewModelTest {
 
         assertEquals(WizardStep.Signal, viewModel.state.value.step)
         assertEquals("Couldn't reach the server", viewModel.state.value.message)
+    }
+
+    @Test
+    fun findSignalIsSentToThePeer() {
+        val viewModel = pairedViewModel()
+
+        viewModel.onAction(PairingAction.SendSignal(SignalType.FIND))
+
+        assertEquals(listOf(SignalType.FIND), repository.sentSignals)
+        assertEquals("Find signal sent to Anna's Phone", viewModel.state.value.message)
+    }
+
+    @Test
+    fun aRefusedSignalShowsTheWorkersMessage() {
+        val viewModel = pairedViewModel()
+        repository.failure = SignalNotSentException("Not paired. Pair with another device first.")
+
+        viewModel.onAction(PairingAction.SendSignal(SignalType.FIND))
+
+        assertEquals("Not paired. Pair with another device first.", viewModel.state.value.message)
+    }
+
+    @Test
+    fun resumingStoresThePushTokenOnTheService() {
+        pushTokens.token = "fcm_token_1"
+        val viewModel = registeredViewModel()
+
+        viewModel.onAction(PairingAction.Refresh)
+
+        assertEquals(listOf("fcm_token_1"), repository.pushTokensRegistered)
     }
 }

@@ -23,6 +23,12 @@ interface PairingRepository {
     /** Asks the service for the current Peer and updates the saved copy. Null means not paired. */
     suspend fun refreshPeer(credentials: DeviceCredentials): Peer?
 
+    /** Saves this Device's push token on the service, so its Peer can send it Signals. */
+    suspend fun registerPushToken(credentials: DeviceCredentials, token: String)
+
+    /** Sends a Signal to the Peer. Throws [SignalNotSentException] when the service refuses or cannot hand it over. */
+    suspend fun sendSignal(credentials: DeviceCredentials, type: SignalType)
+
     /** Ends the Pairing for both Devices. This Device stays registered. */
     suspend fun unpair(credentials: DeviceCredentials)
 

@@ -8,3 +8,6 @@ class ServerUnreachableException(cause: Throwable) : Exception("Couldn't reach t
 
 /** The Pairing Code was rejected: wrong, expired or already used. */
 class InvalidPairingCodeException : Exception("Pairing code is not valid or has expired")
+
+/** The Worker refused or could not hand over a Signal. The message is safe to show the user. */
+class SignalNotSentException(message: String) : Exception(message)
