@@ -1,0 +1,74 @@
+name: Pull request checks
+
+on:
+  pull_request:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Build debug APK
+        run: ./gradlew :androidApp:assembleDevDebug --no-daemon
+
+      - name: Run shared unit tests
+        run: ./gradlew :shared:testAndroidHostTest --no-daemon
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            shared/build/reports/tests/
+            shared/build/test-results/
+          if-no-files-found: ignore
+
+  code-review:
+    name: Code review
+    needs: build-and-test
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Review changes
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: "--model claude-haiku-5-5"
+          prompt: |
+            Perform a basic code review of this pull request.
+            Compare the PR branch with the base branch ${{ github.event.pull_request.base.ref }}.
+            Focus on correctness bugs, security issues (especially secrets in code or logs, and
+            Firebase or Cloudflare secrets in the mobile code), and violations of CLAUDE.md.
+            Post concise inline comments only for issues you are confident about.
+            Do not run Gradle builds or tests.
