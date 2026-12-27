@@ -49,6 +49,14 @@ internal class PairingLocalStore(
         }
     }
 
+    suspend fun clearPeer() {
+        dataStore.edit {
+            it.remove(PEER_ID)
+            it.remove(PEER_NAME)
+            it.remove(PEER_PLATFORM)
+        }
+    }
+
     suspend fun clear() {
         dataStore.edit { it.clear() }
     }

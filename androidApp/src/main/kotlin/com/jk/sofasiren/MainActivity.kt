@@ -4,7 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.jk.sofasiren.pairing.ui.PairingApp
+import com.jk.sofasiren.pairing.ui.view.PairingApp
 import com.jk.sofasiren.pairing.ui.PairingViewModel
 import org.koin.compose.viewmodel.koinViewModel
 

@@ -5,10 +5,13 @@ import com.jk.sofasiren.pairing.data.network.model.device.RegisterResponse
 import com.jk.sofasiren.pairing.data.network.model.pairing.ClaimRequest
 import com.jk.sofasiren.pairing.data.network.model.pairing.ClaimResponse
 import com.jk.sofasiren.pairing.data.network.model.pairing.CreateCodeResponse
+import com.jk.sofasiren.pairing.data.network.model.pairing.PairingStatusResponse
 import io.ktor.client.HttpClient
+import io.ktor.client.call.NoTransformationFoundException
 import io.ktor.client.call.body
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.delete
+import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -18,6 +21,8 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import io.ktor.serialization.ContentConvertException
+import kotlinx.serialization.SerializationException
 
 /** Talks to the Worker's /devices and /pairing endpoints. Platform-neutral: the caller supplies the HttpClient. */
 internal class WorkerApi(private val client: HttpClient, private val baseUrl: String) {
@@ -26,19 +31,30 @@ internal class WorkerApi(private val client: HttpClient, private val baseUrl: St
         client.post("$baseUrl/devices/register") {
             contentType(ContentType.Application.Json)
             setBody(RegisterRequest(name = name, platform = "android"))
-        }.checked().body()
+        }.checked().decoded()
 
     suspend fun createPairingCode(deviceId: String, authSecret: String): CreateCodeResponse =
         client.post("$baseUrl/pairing/create") {
             authorize(deviceId, authSecret)
-        }.checked().body()
+        }.checked().decoded()
 
     suspend fun claimPairingCode(deviceId: String, authSecret: String, code: String): ClaimResponse =
         client.post("$baseUrl/pairing/claim") {
             authorize(deviceId, authSecret)
             contentType(ContentType.Application.Json)
             setBody(ClaimRequest(code = code))
-        }.checked().body()
+        }.checked().decoded()
+
+    suspend fun getPairing(deviceId: String, authSecret: String): PairingStatusResponse =
+        client.get("$baseUrl/pairing") {
+            authorize(deviceId, authSecret)
+        }.checked().decoded()
+
+    suspend fun unpair(deviceId: String, authSecret: String) {
+        client.delete("$baseUrl/pairing") {
+            authorize(deviceId, authSecret)
+        }.checked()
+    }
 
     suspend fun deleteDevice(deviceId: String, authSecret: String) {
         client.delete("$baseUrl/devices/me") {
@@ -49,6 +65,20 @@ internal class WorkerApi(private val client: HttpClient, private val baseUrl: St
     private fun HttpRequestBuilder.authorize(deviceId: String, authSecret: String) {
         header(HttpHeaders.Authorization, "Bearer $deviceId.$authSecret")
     }
+
+    /** Decodes a successful response. A body we cannot read is a service problem, not a connection problem. */
+    private suspend inline fun <reified T> HttpResponse.decoded(): T = try {
+        body()
+    } catch (error: ContentConvertException) {
+        throw unreadable(error)
+    } catch (error: SerializationException) {
+        throw unreadable(error)
+    } catch (error: NoTransformationFoundException) {
+        throw unreadable(error)
+    }
+
+    private fun HttpResponse.unreadable(cause: Exception) =
+        WorkerException(status.value, "Unexpected response from the server: ${cause.message}")
 
     private suspend fun HttpResponse.checked(): HttpResponse {
         if (!status.isSuccess()) throw WorkerException(status.value, "HTTP ${status.value}: ${bodyAsText()}")
