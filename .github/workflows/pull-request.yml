@@ -63,6 +63,7 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: "--model claude-haiku-5-5"
           prompt: |
             Perform a basic code review of this pull request.
             Compare the PR branch with the base branch ${{ github.event.pull_request.base.ref }}.
