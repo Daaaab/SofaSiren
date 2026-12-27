@@ -14,4 +14,10 @@ interface PairingRepository {
 
     /** Claims a code. On success the peer is saved. */
     suspend fun claimPairingCode(credentials: DeviceCredentials, code: String): PairingResult
+
+    /**
+     * Device Reset: deletes this device on the backend (ending its pairing) and clears all saved
+     * data. Local data is only cleared once the backend no longer knows this device.
+     */
+    suspend fun clearPairing(credentials: DeviceCredentials)
 }

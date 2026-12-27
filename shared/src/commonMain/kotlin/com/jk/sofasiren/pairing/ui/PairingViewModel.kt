@@ -28,6 +28,7 @@ sealed interface PairingAction {
     data object CreateCode : PairingAction
     data class ClaimInputChanged(val value: String) : PairingAction
     data object Claim : PairingAction
+    data object ClearPairing : PairingAction
 }
 
 class PairingViewModel(private val repository: PairingRepository) : ViewModel() {
@@ -73,6 +74,12 @@ class PairingViewModel(private val repository: PairingRepository) : ViewModel() 
                 val response = repository.claimPairingCode(credentials, _state.value.claimInput.trim())
                 _state.update { it.copy(pairedWith = response.peer) }
                 if (response.paired) "Paired" else "Not paired"
+            }
+
+            PairingAction.ClearPairing -> withCredentials { credentials ->
+                repository.clearPairing(credentials)
+                _state.value = PairingUiState()
+                "Pairing cleared. This phone is no longer registered."
             }
         }
     }
