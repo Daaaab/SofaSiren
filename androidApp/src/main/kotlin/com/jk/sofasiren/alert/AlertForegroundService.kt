@@ -104,10 +104,13 @@ class AlertForegroundService : Service() {
     override fun onDestroy() {
         Timber.i("Alert: stopped, releasing sound, vibration and torch")
         handler.removeCallbacksAndMessages(null)
-        player?.runCatching {
-            stop()
-            release()
+        try {
+            player?.stop()
+        } catch (error: IllegalStateException) {
+            // The player was never started or already stopped. Releasing it below is still needed.
+            Timber.w(error, "Alert: player was not playing when stopped")
         }
+        player?.release()
         player = null
         restoreAlarmVolume()
         abandonAudioFocus()
