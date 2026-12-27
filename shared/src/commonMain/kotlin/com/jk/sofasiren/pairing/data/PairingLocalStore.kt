@@ -48,7 +48,7 @@ internal class PairingLocalStore(
             it[PEER_PLATFORM] = peer.platform
         }
     }
-    
+
     suspend fun clear() {
         dataStore.edit { it.clear() }
     }
