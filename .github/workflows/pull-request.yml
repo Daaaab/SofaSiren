@@ -48,7 +48,10 @@ jobs:
   code-review:
     name: Code review
     needs: build-and-test
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && !github.event.pull_request.draft
+      && !contains(github.event.pull_request.labels.*.name, 'skip-cr')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
