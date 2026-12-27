@@ -4,6 +4,9 @@ import com.jk.sofasiren.pairing.domain.DeviceCredentials
 import com.jk.sofasiren.pairing.domain.DeviceForgottenException
 import com.jk.sofasiren.pairing.domain.Peer
 import com.jk.sofasiren.pairing.domain.ServerUnreachableException
+import com.jk.sofasiren.pairing.ui.model.PairMode
+import com.jk.sofasiren.pairing.ui.model.WizardStep
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -193,6 +196,34 @@ class PairingViewModelTest {
 
         assertEquals(WizardStep.Pair, viewModel.state.value.step)
         assertNull(repository.savedPeer)
+    }
+
+    @Test
+    fun staleRefreshDoesNotOverwriteALaterClaim() {
+        val viewModel = registeredViewModel()
+        val gate = CompletableDeferred<Unit>()
+        repository.refreshGate = gate
+        viewModel.onAction(PairingAction.Refresh) // the service says "not paired"; the answer is held back
+        repository.claimablePeer = peer
+        viewModel.onAction(PairingAction.ClaimInputChanged("ABCD2345"))
+        viewModel.onAction(PairingAction.Claim)
+
+        gate.complete(Unit)
+
+        assertEquals(WizardStep.Signal, viewModel.state.value.step)
+    }
+
+    @Test
+    fun staleRefreshDoesNotUndoALaterUnpair() {
+        val viewModel = pairedViewModel()
+        val gate = CompletableDeferred<Unit>()
+        repository.refreshGate = gate
+        viewModel.onAction(PairingAction.Refresh) // the service says "paired"; the answer is held back
+        viewModel.onAction(PairingAction.Unpair)
+
+        gate.complete(Unit)
+
+        assertEquals(WizardStep.Pair, viewModel.state.value.step)
     }
 
     @Test

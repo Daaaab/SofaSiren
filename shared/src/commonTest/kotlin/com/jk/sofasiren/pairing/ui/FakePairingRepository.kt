@@ -5,6 +5,7 @@ import com.jk.sofasiren.pairing.domain.InvalidPairingCodeException
 import com.jk.sofasiren.pairing.domain.PairingCode
 import com.jk.sofasiren.pairing.domain.PairingRepository
 import com.jk.sofasiren.pairing.domain.Peer
+import kotlinx.coroutines.CompletableDeferred
 
 /** In-memory stand-in for the service and the local cache. */
 class FakePairingRepository : PairingRepository {
@@ -19,6 +20,9 @@ class FakePairingRepository : PairingRepository {
 
     /** Thrown by every call that needs the service, until cleared. */
     var failure: Exception? = null
+
+    /** While set, [refreshPeer] reads the service's answer straight away but only returns it once this completes. */
+    var refreshGate: CompletableDeferred<Unit>? = null
 
     var codeLifetimeSeconds = 300
     var createdCodes = 0
@@ -52,8 +56,10 @@ class FakePairingRepository : PairingRepository {
 
     override suspend fun refreshPeer(credentials: DeviceCredentials): Peer? {
         failure?.let { throw it }
-        savedPeer = servicePeer
-        return servicePeer
+        val answer = servicePeer
+        refreshGate?.await()
+        savedPeer = answer
+        return answer
     }
 
     override suspend fun unpair(credentials: DeviceCredentials) {

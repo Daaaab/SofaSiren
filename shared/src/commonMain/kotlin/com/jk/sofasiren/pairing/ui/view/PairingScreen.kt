@@ -1,4 +1,4 @@
-package com.jk.sofasiren.pairing.ui
+package com.jk.sofasiren.pairing.ui.view
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +34,11 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jk.sofasiren.pairing.domain.DeviceCredentials
 import com.jk.sofasiren.pairing.domain.Peer
+import com.jk.sofasiren.pairing.ui.PairingAction
+import com.jk.sofasiren.pairing.ui.PairingUiState
+import com.jk.sofasiren.pairing.ui.PairingViewModel
+import com.jk.sofasiren.pairing.ui.model.PairMode
+import com.jk.sofasiren.pairing.ui.model.WizardStep
 
 /**
  * Entry point for the pairing feature. The host (for example androidApp) creates the ViewModel
