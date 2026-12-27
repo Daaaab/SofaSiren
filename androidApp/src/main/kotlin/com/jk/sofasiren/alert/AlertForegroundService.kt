@@ -28,6 +28,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.jk.sofasiren.pairing.domain.SignalType
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import timber.log.Timber
 
 /**
@@ -85,6 +87,7 @@ class AlertForegroundService : Service() {
         showForeground(effective, sender)
         if (running == null) {
             alertType = effective
+            _isRunning.value = true
             Timber.i("Alert: started (%s)", effective)
             startSound()
             startVibration()
@@ -108,6 +111,7 @@ class AlertForegroundService : Service() {
         player = null
         restoreAlarmVolume()
         abandonAudioFocus()
+        _isRunning.value = false
         vibrator?.cancel()
         Timber.d("Alert: vibration cancelled")
         vibrator = null
@@ -123,6 +127,19 @@ class AlertForegroundService : Service() {
             Intent(this, AlertForegroundService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE,
         )
+        // Opens AlertActivity over the lock screen. Android 14+ only does this if the user has allowed full-screen alerts.
+        val fullScreenIntent = PendingIntent.getActivity(
+            this,
+            0,
+            AlertActivity.launchIntent(this, type == SignalType.SOS, sender)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+            !getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+        ) {
+            Timber.w("Alert: full-screen alerts are not allowed, showing the notification only")
+        }
         val title = if (type == SignalType.SOS) "Emergency SOS" else "Find my phone"
         val text = if (sender.isBlank()) "Tap Stop when you have found it." else "From $sender. Tap Stop to end the alert."
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
@@ -132,6 +149,7 @@ class AlertForegroundService : Service() {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setOngoing(true)
+            .setFullScreenIntent(fullScreenIntent, true)
             .addAction(0, "Stop", stopIntent)
             .build()
         Timber.d("Alert: foreground notification: %s / %s", title, text)
@@ -239,6 +257,11 @@ class AlertForegroundService : Service() {
     }
 
     companion object {
+        private val _isRunning = MutableStateFlow(false)
+
+        /** True while an Alert is running. [AlertActivity] closes when this turns false. */
+        val isRunning: StateFlow<Boolean> = _isRunning
+
         private const val ACTION_START = "com.jk.sofasiren.alert.START"
         private const val ACTION_STOP = "com.jk.sofasiren.alert.STOP"
         private const val EXTRA_TYPE = "type"
@@ -246,6 +269,11 @@ class AlertForegroundService : Service() {
         private const val CHANNEL_ID = "alerts"
         private const val NOTIFICATION_ID = 1
         private const val TORCH_INTERVAL_MS = 500L
+
+        /** Stops the running Alert, as the notification's Stop action does. */
+        fun stop(context: Context) {
+            context.startService(Intent(context, AlertForegroundService::class.java).setAction(ACTION_STOP))
+        }
 
         /** Starts an Alert for a received Signal. Allowed from the background for high-priority FCM messages. */
         fun start(context: Context, type: SignalType, senderName: String) {
