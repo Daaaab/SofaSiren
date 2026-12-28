@@ -1,5 +1,15 @@
 # Sofa Siren
 
+This project is for those who often ask their relatives "Have you seen my phone ?". 
+It allows user to send notification signal to the lost phone to trigger the alarm. 
+Secondary usecase is sending SOS signal to paired phone.
+
+Information flow:
+
+Phone A ---> Cloudflare (workers) ---> Firebase (FCM) ---> Phone B
+
+-------------------------------------------------------
+
 Sofa Siren is a Kotlin Multiplatform application targeting Android and iOS.
 
 This repository contains:
